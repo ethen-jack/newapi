@@ -13,13 +13,14 @@ import (
 // data bumps its topic: it adds a sync task, and every node that keeps the
 // topic applies the task by reloading the topic.
 const (
-	SyncTopicOptions           = "options"
-	SyncTopicChannels          = "channels"
-	SyncTopicAuthz             = "authz"
-	SyncTopicPlugins           = "plugins"
-	SyncTopicOAuthProviders    = "oauth_providers"
-	SyncTopicModels            = "models"
-	SyncTopicSubscriptionPlans = "subscription_plans"
+	SyncTopicOptions               = "options"
+	SyncTopicChannels              = "channels"
+	SyncTopicAuthz                 = "authz"
+	SyncTopicPlugins               = "plugins"
+	SyncTopicOAuthProviders        = "oauth_providers"
+	SyncTopicModels                = "models"
+	SyncTopicSubscriptionPlans     = "subscription_plans"
+	SyncTopicUserChannelRateLimits = "user_channel_rate_limits"
 )
 
 // syncTaskTypePrefix starts the type of every sync task; the topic follows.

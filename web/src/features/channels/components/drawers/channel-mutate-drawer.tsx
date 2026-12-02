@@ -253,6 +253,7 @@ import {
   ChannelBasicSection,
   ChannelEditorLoadingState,
   ChannelModelsSection,
+  ChannelUserRpmSection,
 } from './sections'
 
 type ChannelMutateDrawerProps = {
@@ -5008,6 +5009,14 @@ export function ChannelMutateDrawer({
           <>
             {redirectPanelActive ? redirectPanelNotice : modelMappingFields}
             {routingFields}
+            <ChannelUserRpmSection
+              channelId={channelId}
+              writable={hasPermission(
+                currentUser,
+                ADMIN_PERMISSION_RESOURCES.CHANNEL,
+                ADMIN_PERMISSION_ACTIONS.WRITE
+              )}
+            />
           </>
         }
         request={

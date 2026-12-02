@@ -303,6 +303,9 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 		if apiErr = s.restoreConnectionContext(c, modelName); apiErr != nil {
 			return apiErr
 		}
+		if apiErr = service.AdmitUserChannel(c, s.lockedChannelID); apiErr != nil {
+			return apiErr
+		}
 		info = relaycommon.GenRelayInfoResponses(c, &create.Request)
 		info.IsStream = true
 		info.SetRequestPluginIngress(ingressSteps, ingressRecord)
@@ -1103,6 +1106,9 @@ func selectResponsesWSChannel(c *gin.Context, modelName string, retryParam *serv
 			code = types.ErrorCodeGetChannelFailed
 		}
 		return nil, types.NewErrorWithStatusCode(errors.New(message), code, selectErr.StatusCode, types.ErrOptionWithSkipRetry())
+	}
+	if apiErr := service.AdmitUserChannel(c, channel.Id); apiErr != nil {
+		return nil, apiErr
 	}
 	if err := middleware.SetupContextForSelectedChannel(c, channel, modelName); err != nil {
 		return nil, err

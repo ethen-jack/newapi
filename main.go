@@ -138,6 +138,9 @@ func main() {
 		// With Redis every node shares the plan cache.
 		service.RegisterSyncTopic(model.SyncTopicSubscriptionPlans, func(context.Context) error { return model.PurgeSubscriptionPlanCache() })
 	}
+	service.RegisterSyncTopic(model.SyncTopicUserChannelRateLimits, func(context.Context) error {
+		return model.ReloadUserChannelRateLimitCache()
+	})
 	service.StartNodeSync()
 
 	// 热更新配置
@@ -342,6 +345,14 @@ func InitResources() error {
 	}
 	// Before the loads below: a write made while they run is reloaded later.
 	service.ReadStartupSyncRevisions()
+	// A slave node may start before the master has created the table. No table
+	// means no limits; the first saved limit bumps the sync topic and reloads.
+	if !model.DB.Migrator().HasTable(&model.UserChannelRateLimit{}) {
+		common.SysLog(common.LogText("user channel rate limit table not found, skipping cache load"))
+	} else if err = model.ReloadUserChannelRateLimitCache(); err != nil {
+		common.FatalLog(common.LogText("failed to load user channel rate limit cache: %s", err.Error()))
+		return err
+	}
 	if err = authz.Init(model.DB); err != nil {
 		common.FatalLog(common.LogText("failed to initialize authorization: %s", err.Error()))
 		return err

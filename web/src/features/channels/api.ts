@@ -34,6 +34,8 @@ import type {
 } from './lib/plugin-login'
 import type {
   AddChannelRequest,
+  ChannelUserRateLimits,
+  ChannelUserRateLimitUpdate,
   BatchDeleteParams,
   BatchSetTagParams,
   Channel,
@@ -858,4 +860,25 @@ export async function getPrefillGroups(
 }> {
   const res = await api.get('/api/prefill_group', { params: { type } })
   return res.data
+}
+
+export async function getChannelUserRateLimits(
+  id: number
+): Promise<ChannelUserRateLimits> {
+  const response = await api.get<{
+    success: boolean
+    data: ChannelUserRateLimits
+  }>(`/api/channel/${id}/user_rate_limits`)
+  return requireServerSuccess(response.data).data
+}
+
+export async function saveChannelUserRateLimits(
+  id: number,
+  limits: ChannelUserRateLimitUpdate
+): Promise<void> {
+  const response = await api.put(
+    `/api/channel/${id}/user_rate_limits`,
+    limits
+  )
+  requireServerSuccess(response.data)
 }

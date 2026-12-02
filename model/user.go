@@ -1018,6 +1018,9 @@ func (user *User) HardDelete() (int64, error) {
 		if err := deleteUserAuthenticationData(tx, user.Id); err != nil {
 			return err
 		}
+		if err := DeleteUserChannelRateLimitsByUserID(tx, user.Id); err != nil {
+			return err
+		}
 		return tx.Unscoped().Delete(user).Error
 	})
 	if err != nil {
@@ -1032,6 +1035,10 @@ func (user *User) HardDelete() (int64, error) {
 	if err := invalidateUserCache(user.Id); err != nil {
 		common.SysError(common.LogText("failed to invalidate user cache after hard deleting user %d: %v", user.Id, err))
 	}
+	if err := ReloadUserChannelRateLimitCache(); err != nil {
+		common.SysError(common.LogText("failed to reload user channel rate limit cache after hard deleting user %d: %v", user.Id, err))
+	}
+	BumpSyncTopic(SyncTopicUserChannelRateLimits)
 	return revokedAccessTokens, nil
 }
 

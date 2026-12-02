@@ -428,3 +428,13 @@ export interface AddChannelRequest {
   batch_add_set_key_prefix_2_name?: boolean
   channel: Partial<Channel>
 }
+
+export interface ChannelUserRateLimits {
+  default_rpm: number | null
+  users: { user_id: number; username: string; rpm: number; deleted: boolean }[]
+}
+
+export interface ChannelUserRateLimitUpdate {
+  default_rpm: number | null
+  users: { user_id: number; rpm: number }[]
+}

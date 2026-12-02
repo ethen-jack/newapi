@@ -558,10 +558,15 @@ func BatchDeleteChannels(ids []int) (int64, error) {
 			tx.Rollback()
 			return 0, err
 		}
+		if err := DeleteUserChannelRateLimitsByChannelIDs(tx, chunk); err != nil {
+			tx.Rollback()
+			return 0, err
+		}
 	}
 	if err := tx.Commit().Error; err != nil {
 		return 0, err
 	}
+	refreshDeletedChannelRateLimits()
 	BumpSyncTopic(SyncTopicChannels)
 	return deletedCount, nil
 }
@@ -692,7 +697,16 @@ func (channel *Channel) Delete() error {
 	}
 	defer BumpSyncTopic(SyncTopicChannels)
 	err = channel.DeleteAbilities()
-	return err
+	if err != nil {
+		return err
+	}
+	// The channel is already gone; leftover limit rows match no channel, so a
+	// cleanup failure is logged instead of failing the delete.
+	if err := DeleteUserChannelRateLimitsByChannelIDs(nil, []int{channel.Id}); err != nil {
+		common.SysError(common.LogText("failed to delete user channel rate limits of channel %d: %v", channel.Id, err))
+	}
+	refreshDeletedChannelRateLimits()
+	return nil
 }
 
 var channelStatusLock sync.Mutex
@@ -1085,16 +1099,47 @@ func updateChannelUsedQuota(id int, quota int) {
 }
 
 func DeleteChannelByStatus(status int64) (int64, error) {
-	result := DB.Where("status = ?", status).Delete(&Channel{})
-	return result.RowsAffected, result.Error
+	return deleteChannelsByStatuses([]int64{status})
 }
 
 func DeleteDisabledChannel() (int64, error) {
-	result := DB.Where("status = ? or status = ?", common.ChannelStatusAutoDisabled, common.ChannelStatusManuallyDisabled).Delete(&Channel{})
-	if result.Error == nil {
+	return deleteChannelsByStatuses([]int64{common.ChannelStatusAutoDisabled, common.ChannelStatusManuallyDisabled})
+}
+
+func deleteChannelsByStatuses(statuses []int64) (int64, error) {
+	var deleted int64
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		var ids []int
+		if err := lockForUpdate(tx).Model(&Channel{}).Where("status IN ?", statuses).Order("id").Pluck("id", &ids).Error; err != nil {
+			return err
+		}
+		for _, chunk := range lo.Chunk(ids, 200) {
+			if err := DeleteUserChannelRateLimitsByChannelIDs(tx, chunk); err != nil {
+				return err
+			}
+			result := tx.Where("id IN ?", chunk).Delete(&Channel{})
+			if result.Error != nil {
+				return result.Error
+			}
+			deleted += result.RowsAffected
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	if deleted > 0 {
+		refreshDeletedChannelRateLimits()
 		BumpSyncTopic(SyncTopicChannels)
 	}
-	return result.RowsAffected, result.Error
+	return deleted, nil
+}
+
+func refreshDeletedChannelRateLimits() {
+	if err := ReloadUserChannelRateLimitCache(); err != nil {
+		common.SysError(common.LogText("failed to reload user channel rate limit cache after deleting channels: %v", err))
+	}
+	BumpSyncTopic(SyncTopicUserChannelRateLimits)
 }
 
 func GetPaginatedTags(offset int, limit int) ([]*string, error) {

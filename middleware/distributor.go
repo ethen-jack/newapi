@@ -130,6 +130,13 @@ func Distribute() func(c *gin.Context) {
 				return
 			}
 		}
+		if channel != nil {
+			if apiErr := service.AdmitUserChannel(c, channel.Id); apiErr != nil {
+				abortWithOpenAiMessage(c, apiErr.StatusCode, apiErr.Error(), apiErr.GetErrorCode())
+				return
+			}
+			common.SetContextKey(c, constant.ContextKeyRPMAdmittedChannel, channel.Id)
+		}
 		common.SetContextKey(c, constant.ContextKeyRequestStartTime, time.Now())
 		SetupContextForSelectedChannel(c, channel, modelRequest.Model)
 		c.Next()
